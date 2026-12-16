@@ -1,0 +1,135 @@
+import math
+import time
+import config
+
+try:
+    import Jetson.GPIO as GPIO
+except Exception:
+    GPIO = None
+
+
+class PanTiltKinematicsController:
+    def __init__(self):
+        self.dx = config.CAMERA_TO_POINTER_OFFSET["dx"]
+        self.dy = config.CAMERA_TO_POINTER_OFFSET["dy"]
+        self.dz = config.CAMERA_TO_POINTER_OFFSET["dz"]
+
+        self.current_pan = config.PAN_CENTER_DEG
+        self.current_tilt = config.TILT_CENTER_DEG
+        self.pointer_active = False
+        self.hw_ready = False
+        self.pan_pwm = None
+        self.tilt_pwm = None
+        self.kit = None
+
+        self._init_hardware()
+
+    def _init_hardware(self):
+        try:
+            if config.SERVO_MODE == "gpio" and GPIO is not None:
+                GPIO.setmode(GPIO.BOARD)
+                GPIO.setwarnings(False)
+                GPIO.setup(config.PAN_PIN, GPIO.OUT)
+                GPIO.setup(config.TILT_PIN, GPIO.OUT)
+                GPIO.setup(config.POINTER_PIN, GPIO.OUT, initial=GPIO.LOW)
+
+                self.pan_pwm = GPIO.PWM(config.PAN_PIN, 50)
+                self.tilt_pwm = GPIO.PWM(config.TILT_PIN, 50)
+                self.pan_pwm.start(0)
+                self.tilt_pwm.start(0)
+                self.hw_ready = True
+                self.move_to(config.PAN_CENTER_DEG, config.TILT_CENTER_DEG, pointer_on=False)
+
+            elif config.SERVO_MODE == "pca9685":
+                from adafruit_servokit import ServoKit
+                self.kit = ServoKit(channels=16)
+                if GPIO is not None:
+                    GPIO.setmode(GPIO.BOARD)
+                    GPIO.setwarnings(False)
+                    GPIO.setup(config.POINTER_PIN, GPIO.OUT, initial=GPIO.LOW)
+                self.hw_ready = True
+                self.move_to(config.PAN_CENTER_DEG, config.TILT_CENTER_DEG, pointer_on=False)
+        except Exception as exc:
+            print(f"[INFO] Kontrol hardware nonaktif/mode simulasi: {exc}")
+            self.hw_ready = False
+
+    def compute_angles(self, X_cam, Y_cam, Z_cam):
+        Xp = X_cam - self.dx
+        Yp = Y_cam - self.dy
+        Zp = max(0.05, Z_cam - self.dz)
+
+        pan_offset_deg = math.degrees(math.atan2(Xp, Zp))
+        horizontal_dist = math.sqrt(Xp**2 + Zp**2)
+        tilt_offset_deg = math.degrees(math.atan2(-Yp, horizontal_dist))
+
+        pan_deg = config.PAN_CENTER_DEG + (config.PAN_DIRECTION * pan_offset_deg)
+        tilt_deg = config.TILT_CENTER_DEG + (config.TILT_DIRECTION * tilt_offset_deg)
+
+        pan_deg = max(config.PAN_MIN_DEG, min(config.PAN_MAX_DEG, pan_deg))
+        tilt_deg = max(config.TILT_MIN_DEG, min(config.TILT_MAX_DEG, tilt_deg))
+
+        return float(pan_deg), float(tilt_deg)
+
+    @staticmethod
+    def _angle_to_duty(angle):
+        return 2.5 + (angle / 180.0) * 10.0
+
+    def move_to(self, pan_deg, tilt_deg, pointer_on=True):
+        pan_deg = max(config.PAN_MIN_DEG, min(config.PAN_MAX_DEG, float(pan_deg)))
+        tilt_deg = max(config.TILT_MIN_DEG, min(config.TILT_MAX_DEG, float(tilt_deg)))
+
+        self.current_pan = pan_deg
+        self.current_tilt = tilt_deg
+        self.pointer_active = bool(pointer_on)
+
+        if not self.hw_ready:
+            return
+
+        try:
+            if config.SERVO_MODE == "gpio":
+                self.pan_pwm.ChangeDutyCycle(self._angle_to_duty(pan_deg))
+                self.tilt_pwm.ChangeDutyCycle(self._angle_to_duty(tilt_deg))
+                GPIO.output(config.POINTER_PIN, GPIO.HIGH if pointer_on else GPIO.LOW)
+                time.sleep(0.03)
+                self.pan_pwm.ChangeDutyCycle(0)
+                self.tilt_pwm.ChangeDutyCycle(0)
+
+            elif config.SERVO_MODE == "pca9685":
+                self.kit.servo[config.PAN_PIN].angle = pan_deg
+                self.kit.servo[config.TILT_PIN].angle = tilt_deg
+                if GPIO is not None:
+                    GPIO.output(config.POINTER_PIN, GPIO.HIGH if pointer_on else GPIO.LOW)
+        except Exception:
+            pass
+
+    def enter_safe_state(self):
+        self.pointer_active = False
+        if not self.hw_ready:
+            return
+
+        try:
+            if config.SERVO_MODE == "gpio":
+                GPIO.output(config.POINTER_PIN, GPIO.LOW)
+                if self.pan_pwm is not None:
+                    self.pan_pwm.ChangeDutyCycle(0)
+                if self.tilt_pwm is not None:
+                    self.tilt_pwm.ChangeDutyCycle(0)
+            elif config.SERVO_MODE == "pca9685":
+                if GPIO is not None:
+                    GPIO.output(config.POINTER_PIN, GPIO.LOW)
+        except Exception:
+            pass
+
+    def cleanup(self):
+        self.enter_safe_state()
+        try:
+            if config.SERVO_MODE == "gpio" and self.hw_ready:
+                if self.pan_pwm is not None:
+                    self.pan_pwm.stop()
+                if self.tilt_pwm is not None:
+                    self.tilt_pwm.stop()
+            if GPIO is not None and self.hw_ready:
+                GPIO.cleanup()
+        except Exception:
+            pass
+
