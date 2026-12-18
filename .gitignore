@@ -1,0 +1,16 @@
+# .gitignore
+
+__pycache__/
+*.pyc
+*.pyo
+*.log
+results/response_log.csv
+results/summary.csv
+*.mp4
+*.png
+*.jpg
+*.jpeg
+.DS_Store
+.env
+venv/
+.venv/

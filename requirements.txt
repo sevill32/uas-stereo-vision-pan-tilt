@@ -1,0 +1,7 @@
+opencv-python-headless==4.8.0.76
+numpy==1.24.3
+imutils==0.5.4
+pyserial==3.5
+matplotlib==3.7.2
+adafruit-circuitpython-pca9685==1.0.0
+pyyaml==6.0.1
