@@ -1,4 +1,16 @@
-# .gitignore
+# IMAGE AND VIDEO
+*.png
+*.jpg
+*.jpeg
+*.mp4
+
+# ALLOW DOCUMENTATION IMAGES
+!docs/*.png
+!docs/**/*.png
+!docs/*.jpg
+!docs/**/*.jpg
+!docs/*.jpeg
+!docs/**/*.jpeg# .gitignore
 
 __pycache__/
 *.pyc
