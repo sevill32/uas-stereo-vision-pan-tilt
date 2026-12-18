@@ -115,7 +115,14 @@ python tests/eval_metrics.py --results results/response_log.csv --out results/su
 UAS/
 ├── README.md
 ├── requirements.txt
-├── .gitignore
+├── calibrate_stereo.py
+├── config.py
+├── detector.py
+├── file_arduino.txt
+├── kinematics.py
+├── main.py
+├── stereo_calibration.npz
+├── stereo_depth.py
 ├── docs/
 │   ├── architecture.md
 │   ├── architecture_diagram.png
@@ -128,26 +135,24 @@ UAS/
 │   ├── depth.md
 │   ├── pan_tilt_angle.md
 │   └── servo_control.md
-├── src/
-│   ├── main.py
-│   ├── detection.py
-│   ├── calibration.py
-│   ├── stereo_depth.py
-│   ├── coordinate_transform.py
-│   ├── serial_link.py
-│   ├── servo_control.py
-│   ├── laser_control.py
-│   ├── tracker.py
-│   ├── response_logger.py
-│   └── arduino/
-│       └── pointer_servo.ino
 ├── tests/
 │   ├── test_table.csv
 │   ├── test_plan.md
 │   ├── eval_metrics.py
 │   └── demo_guide.md
 └── results/
-    └── README.md
+    ├── pengujian_uas_log.csv
+    ├── README.md
+    ├── merah_30cm.jpg
+    ├── kuning_30cm.jpg
+    ├── hijau_30cm.jpg
+    ├── merah_60cm.jpg
+    ├── kuning_60cm.jpg
+    ├── hijau_60cm.jpg
+    ├── merah_100cm.jpg
+    ├── kuning_100cm.jpg
+    ├── hijau_100cm.jpg
+    └── demo_color_detection_moving_pointer.mp4
 ```
 
 ## Pembagian Tugas Anggota Kelompok
